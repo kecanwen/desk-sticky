@@ -314,13 +314,13 @@ export function StickyNote({
         aria-label="拖动右下角调整宽高"
         onPointerDown={startResize("se")}
       >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <svg className="note-resize-lip" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path
-            d="M5 13 L13 5 M8.5 13 L13 8.5 M12 13 L13 12"
+            d="M2.5 9.5 H9.5 V2.5"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
+            strokeWidth="1"
+            strokeLinecap="square"
           />
         </svg>
       </div>
