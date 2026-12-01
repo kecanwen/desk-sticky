@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "../constants";
-import type { Note } from "../types";
-import { clampNote, wallBoundsFromEl } from "../lib/notes";
+import type { Note, WallBounds } from "../types";
+import { clampNote, clampResize } from "../lib/notes";
 import { FlipIcon, TrashIcon } from "./NoteIcons";
+
+type ResizeMode = "e" | "s" | "se";
 
 interface StickyNoteProps {
   note: Note;
@@ -12,12 +14,14 @@ interface StickyNoteProps {
   onFlip: (id: string, flipped: boolean) => void;
   onFlipToBack: (id: string) => void;
   onPeel: (id: string) => void;
-  wallRef: React.RefObject<HTMLElement | null>;
+  getBounds: () => WallBounds;
   onText: (id: string, text: string) => void;
   onDetail: (id: string, detail: string) => void;
   onBringFront: (id: string) => number;
   onMoveLive: (id: string, x: number, y: number) => void;
   onMoveDone: (id: string) => void;
+  onResizeLive: (id: string, width: number, height: number) => void;
+  onResizeDone: (id: string) => void;
   onDropToDrawer: (id: string) => void;
   isOverDrawer: (clientX: number) => boolean;
   onDrawerHighlight: (ready: boolean) => void;
@@ -34,12 +38,14 @@ export function StickyNote({
   onFlip,
   onFlipToBack,
   onPeel,
-  wallRef,
+  getBounds,
   onText,
   onDetail,
   onBringFront,
   onMoveLive,
   onMoveDone,
+  onResizeLive,
+  onResizeDone,
   onDropToDrawer,
   isOverDrawer,
   onDrawerHighlight,
@@ -49,6 +55,9 @@ export function StickyNote({
 }: StickyNoteProps) {
   const elRef = useRef<HTMLElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [resizing, setResizing] = useState<ResizeMode | null>(null);
+  const width = note.width ?? NOTE_WIDTH;
+  const height = note.height ?? NOTE_HEIGHT;
 
   const handleFlipClick = useCallback(() => {
     onSelect(note.id);
@@ -77,6 +86,7 @@ export function StickyNote({
       const startY = event.clientY;
       const origX = note.x;
       const origY = note.y;
+      const bounds = getBounds();
 
       const z = onBringFront(note.id);
       setDragging(true);
@@ -88,7 +98,6 @@ export function StickyNote({
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
         if (Math.hypot(dx, dy) > 3) moved = true;
-        const bounds = wallBoundsFromEl(wallRef.current);
         const draft = { ...note, x: origX + dx, y: origY + dy };
         clampNote(draft, bounds);
         el.style.left = `${draft.x}px`;
@@ -130,18 +139,82 @@ export function StickyNote({
       onMoveDone,
       onMoveLive,
       onSelect,
-      wallRef,
+      getBounds,
     ],
+  );
+
+  const startResize = useCallback(
+    (mode: ResizeMode) => (event: React.PointerEvent) => {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      event.preventDefault();
+      onSelect(note.id);
+
+      const el = elRef.current;
+      if (!el) return;
+
+      const pointerId = event.pointerId;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const origW = note.width ?? NOTE_WIDTH;
+      const origH = note.height ?? NOTE_HEIGHT;
+      const originX = note.x;
+      const originY = note.y;
+      const bounds = getBounds();
+      const cursor =
+        mode === "e" ? "ew-resize" : mode === "s" ? "ns-resize" : "nwse-resize";
+
+      onBringFront(note.id);
+      setResizing(mode);
+      document.body.style.cursor = cursor;
+      el.setPointerCapture(pointerId);
+
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        const next = clampResize(
+          mode === "s" ? origW : origW + dx,
+          mode === "e" ? origH : origH + dy,
+          originX,
+          originY,
+          bounds,
+        );
+        el.style.width = `${next.width}px`;
+        el.style.height = `${next.height}px`;
+        onResizeLive(note.id, next.width, next.height);
+      };
+
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        setResizing(null);
+        document.body.style.cursor = "";
+        try {
+          el.releasePointerCapture(pointerId);
+        } catch {
+          /* noop */
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        onResizeDone(note.id);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    },
+    [getBounds, note, onBringFront, onResizeDone, onResizeLive, onSelect],
   );
 
   return (
     <article
       ref={elRef}
-      className={`note ${note.color}${selected ? " is-selected" : ""}${dragging ? " is-dragging" : ""}`}
+      className={`note ${note.color}${selected ? " is-selected" : ""}${dragging ? " is-dragging" : ""}${resizing ? ` is-resizing is-resizing-${resizing}` : ""}`}
       data-id={note.id}
       style={{
-        width: NOTE_WIDTH,
-        height: NOTE_HEIGHT,
+        width,
+        height,
         left: note.x,
         top: note.y,
         zIndex: note.z || 10,
@@ -222,6 +295,34 @@ export function StickyNote({
             </div>
           </div>
         </div>
+      </div>
+      <div
+        className="note-resize-e"
+        title="拖动调整宽度"
+        aria-label="拖动调整宽度"
+        onPointerDown={startResize("e")}
+      />
+      <div
+        className="note-resize-s"
+        title="拖动调整高度"
+        aria-label="拖动调整高度"
+        onPointerDown={startResize("s")}
+      />
+      <div
+        className="note-resize-se"
+        title="拖动调整宽高"
+        aria-label="拖动右下角调整宽高"
+        onPointerDown={startResize("se")}
+      >
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path
+            d="M5 13 L13 5 M8.5 13 L13 8.5 M12 13 L13 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
     </article>
   );
