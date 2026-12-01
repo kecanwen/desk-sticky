@@ -2,20 +2,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Note, NoteColor, PendingColor } from "../types";
 import { MAX_RED } from "../constants";
 import {
+  boundsForNotes,
   findFreeSpot,
   loadNotesFromStorage,
   rand,
   redNotes,
   saveNotesToStorage,
+  tidyNotes,
   uid,
   unspreadNotes,
-  wallBoundsFromEl,
 } from "../lib/notes";
 
 export function useStickyNotes(wallRef: React.RefObject<HTMLElement | null>) {
   const [{ notes, topZ }, setState] = useState(() => loadNotesFromStorage());
   const topZRef = useRef(topZ);
   topZRef.current = topZ;
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
 
   const [pendingColor, setPendingColor] = useState<PendingColor | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -25,13 +28,13 @@ export function useStickyNotes(wallRef: React.RefObject<HTMLElement | null>) {
   const toastTimer = useRef(0);
 
   const getBounds = useCallback(
-    () => wallBoundsFromEl(wallRef.current),
+    () => boundsForNotes(wallRef.current, notesRef.current),
     [wallRef],
   );
 
   const withUnspread = useCallback(
-    (next: Note[]) => unspreadNotes(next, getBounds()),
-    [getBounds],
+    (next: Note[]) => unspreadNotes(next, boundsForNotes(wallRef.current, next)),
+    [wallRef],
   );
 
   const showToast = useCallback((msg: string) => {
@@ -215,6 +218,36 @@ export function useStickyNotes(wallRef: React.RefObject<HTMLElement | null>) {
     [withUnspread],
   );
 
+  const resizeNoteLive = useCallback((id: string, width: number, height: number) => {
+    setState((s) => ({
+      ...s,
+      notes: s.notes.map((n) => (n.id === id ? { ...n, width, height } : n)),
+    }));
+  }, []);
+
+  const resizeNoteDone = useCallback((id: string) => {
+    setState((s) => {
+      const next = s.notes.map((n) =>
+        n.id === id ? { ...n, updatedAt: Date.now() } : n,
+      );
+      saveNotesToStorage(next);
+      return { ...s, notes: next };
+    });
+  }, []);
+
+  const tidyWall = useCallback(() => {
+    if (!notes.some((n) => n.status === "wall")) {
+      showToast("墙上还没有便利贴");
+      return;
+    }
+    setState((s) => {
+      const next = tidyNotes(s.notes, getBounds());
+      saveNotesToStorage(next);
+      return { ...s, notes: next };
+    });
+    showToast("已分成三列：红在左，橙在中，绿在右");
+  }, [getBounds, notes, showToast]);
+
   const restoreFromDrawer = useCallback(
     (id: string) => {
       const note = notes.find((n) => n.id === id);
@@ -287,8 +320,12 @@ export function useStickyNotes(wallRef: React.RefObject<HTMLElement | null>) {
     updateNoteDetail,
     moveNoteLive,
     moveNoteDone,
+    resizeNoteLive,
+    resizeNoteDone,
+    tidyWall,
     bringToFront,
     isOverDrawer,
     showToast,
+    getBounds,
   };
 }

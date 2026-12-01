@@ -26,7 +26,7 @@ export function ShortcutsGuide({ open, onClose }: ShortcutsGuideProps) {
           <div>
             <h2 id="guideTitle">课桌便利贴 · 使用说明</h2>
             <p className="guide-lead">
-              墙上每一张都是完整的一片纸——没有按钮，全靠快捷键和拖动。
+              墙上每一张都是一片纸。按住空白纸边可以挪位置，拖右下角只改宽和高。
             </p>
           </div>
           <button type="button" className="guide-close" onClick={onClose} aria-label="关闭">
@@ -91,13 +91,34 @@ export function ShortcutsGuide({ open, onClose }: ShortcutsGuideProps) {
         </section>
 
         <section className="guide-section">
+          <h3>移动和大小</h3>
+          <ul className="guide-bullets">
+            <li>
+              <strong>移动</strong>：按住纸边空白处（文字以外）拖动。光标是抓手。
+              拖到右侧废纸篓松开，等同销毁。
+            </li>
+            <li>
+              <strong>改大小</strong>：拖右下角同时改宽和高；拖右边缘只改宽，拖下边缘只改高。
+              不会旋转，也不会拉成斜的。光标会变成调整箭头。
+            </li>
+          </ul>
+        </section>
+
+        <section className="guide-section">
+          <h3>一键整理</h3>
+          <p>
+            点右上角 <strong>一键整理</strong>，整面墙分成三等分竖列：
+            <strong>红在左，橙在中，绿在右</strong>，列内对齐、互不叠压。
+            已经改过的宽高会保留；宽到装不进那一列时，只把宽度收到列内。
+            贴太多时可以在墙里上下滚动。
+          </p>
+        </section>
+
+        <section className="guide-section">
           <h3>鼠标与其他操作</h3>
           <ul className="guide-bullets">
             <li>
               左下角 <strong>便签本</strong>（叠放的一沓纸）：点一下撕一张贴上墙。
-            </li>
-            <li>
-              <strong>拖动</strong>：在墙上挪动；拖到右侧 <strong>废纸篓</strong> 松开，等同销毁（Over）。
             </li>
             <li>
               废纸篓里的贴可 <strong>贴回墙上</strong>；数据只在浏览器本地，清缓存会丢。

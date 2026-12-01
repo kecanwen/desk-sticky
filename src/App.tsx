@@ -103,19 +103,29 @@ export default function App() {
           <div className="desk-header-main">
             <h1 className="desk-title">课桌便利贴</h1>
             <p className="desk-subtitle">
-              纯色便签 — 右上角翻面 / 销毁，飞入右侧废纸篓
+              按住纸边挪位置，拖右下角改大小
             </p>
           </div>
-          <button
-            type="button"
-            className="guide-open-btn"
-            onClick={() => setGuideOpen(true)}
-          >
-            说明书
-          </button>
+          <div className="desk-header-actions">
+            <button
+              type="button"
+              className="desk-tool-btn desk-tool-btn-primary"
+              title="红在左，橙在中，绿在右"
+              onClick={desk.tidyWall}
+            >
+              一键整理
+            </button>
+            <button
+              type="button"
+              className="guide-open-btn"
+              onClick={() => setGuideOpen(true)}
+            >
+              说明书
+            </button>
+          </div>
           <p className="desk-hint" aria-live="polite">
-            悬停右上角操作 · <kbd>{mod}</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd>{" "}
-            颜色 · <kbd>{mod}</kbd>+<kbd>O</kbd> 销毁
+            按住纸边空白处移动 · 右下角调整宽高 · <kbd>{mod}</kbd>+<kbd>1</kbd>/
+            <kbd>2</kbd>/<kbd>3</kbd> 颜色 · <kbd>{mod}</kbd>+<kbd>O</kbd> 销毁
           </p>
         </header>
 
@@ -130,12 +140,14 @@ export default function App() {
               onFlip={handleFlip}
               onFlipToBack={setFocusBackId}
               onPeel={requestDestroy}
-              wallRef={wallRef}
+              getBounds={desk.getBounds}
               onText={desk.updateNoteText}
               onDetail={desk.updateNoteDetail}
               onBringFront={desk.bringToFront}
               onMoveLive={desk.moveNoteLive}
               onMoveDone={desk.moveNoteDone}
+              onResizeLive={desk.resizeNoteLive}
+              onResizeDone={desk.resizeNoteDone}
               onDropToDrawer={requestDestroy}
               isOverDrawer={desk.isOverDrawer}
               onDrawerHighlight={desk.setDropReady}
